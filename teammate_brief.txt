@@ -1,0 +1,47 @@
+Vehicle Make & Model Recognition – Team Brief
+===========================================
+
+Goal
+----
+Build a supervised classifier that predicts the make/model class using the provided VMMR feature vectors (512-D embeddings) and satisfy the project rubric: multiple normalization choices, PCA dimensionalities, feature-selection strategies, classifier families, and 4-fold CV with accuracy, macro ROC-AUC, and macro F1 reporting.
+
+Data snapshot
+-------------
+- `train_features.csv`: 5,000 samples × 512 features, no missing values.
+- `train_data.csv`: 5,000 labels covering 10 balanced classes (500 samples each).
+- All experiments work on the CSV embeddings; raw images stay untouched for now.
+
+Experiment workflow
+-------------------
+1. **Load & inspect** – Read both CSVs without headers, verify balance, run `describe()` to understand ranges (~0–7) and confirm no NaNs.
+2. **Encode labels** – Apply `LabelEncoder` once; store class order for reporting.
+3. **Pipelines** – Assemble reusable pipelines with:
+   - Normalizer: StandardScaler vs. MinMaxScaler.
+   - PCA: 64 vs. 128 components (≈71% vs. 85% variance explained).
+   - Feature selectors: `SelectKBest(mutual_info, k=40)` and `SelectFromModel(RandomForest, threshold="median")`.
+   - Classifiers: multinomial LogisticRegression and RandomForest (400 trees).
+4. **Evaluation** – Stratified 4-fold CV inside each pipeline; capture accuracy, macro F1, macro ROC-AUC. Use probability outputs for ROC-AUC; fall back to decision_function if needed.
+5. **Tracking results** – Aggregate results into a DataFrame sorted by macro F1; rerun notebook via `nbconvert --execute` so outputs stay in sync.
+
+Key findings
+------------
+- MinMax scaling + PCA retained the relative importance of larger-valued descriptors, slightly improving logistic regression compared to StandardScaler.
+- PCA with 128 comps (85% variance) consistently beat 64 comps by ~0.02 macro F1.
+- RandomForest-based `SelectFromModel` remained the most stable selector after PCA compression, providing ~0.03 macro F1 uplift relative to `SelectKBest`.
+- Best pipeline: MinMaxScaler → PCA(128) → SelectFromModel → LogisticRegression.
+  - Accuracy ≈ 0.70, Macro F1 ≈ 0.70, Macro ROC-AUC ≈ 0.95 (averaged over 4 folds).
+- RandomForest + the same preprocessing trails by ~0.02 macro F1 but offers nonlinear decision boundaries and similar ROC-AUC (~0.93).
+
+How to reproduce
+----------------
+1. `python3 -m venv .venv && source .venv/bin/activate`
+2. `pip install -r requirements (pandas, scikit-learn, seaborn, matplotlib, notebook)`
+3. Run `jupyter nbconvert --to notebook --execute modeling_pipeline.ipynb --inplace`
+4. Open the notebook to review tables/plots.
+
+Next extensions (if time allows)
+--------------------------------
+- Add SVM or Gradient Boosting to broaden classifier diversity.
+- Run nested CV for light hyperparameter tuning (RF depth, LR C).
+- Consider calibrating RF probabilities (Platt scaling) before ROC-AUC reporting.
+- Explore augmentation/feature learning directly from the image folders for future work.
